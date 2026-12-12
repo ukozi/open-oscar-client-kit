@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { CAP_CHAT, CAP_MOBILE_CLIENT, CAP_UTF8_MESSAGES } from '../../src/wire/constants.js';
+import { concatBytes, toHex } from '../../src/wire/bytes.js';
+import { CAP_BUDDY_ICON, CAP_CHAT, CAP_MOBILE_CLIENT, CAP_UTF8_MESSAGES, LOCATE_TLV_CAPABILITIES } from '../../src/wire/constants.js';
 import type { FeedbagItem } from '../../src/wire/feedbag.js';
+import { decodeTlvs, findTlv } from '../../src/wire/tlv.js';
 import { makeClient, stopAllClients, withTypingPref } from '../fake/harness.js';
 import type { ClientHarness } from '../fake/harness.js';
 import { ManualTimers, waitFor } from '../fake/oscar-client.js';
@@ -33,6 +35,13 @@ afterEach(async () => {
 });
 
 const alice = () => carol.client.presenceOf('Alice');
+
+// The capability block of the one Locate write of sign-on.
+function written(name: string): string {
+  const writes = fake.snacsFrom(name).filter((s) => s.conn === 'bos' && s.family === 2 && s.subtype === 0x04);
+  expect(writes).toHaveLength(1);
+  return toHex(findTlv(decodeTlvs(writes[0]?.body ?? new Uint8Array(0)), LOCATE_TLV_CAPABILITIES) ?? new Uint8Array(0));
+}
 
 describe('a buddy on a mobile client', () => {
   it('shows Alice mobile while her only instance is mobile, and not once a desktop joins', async () => {
@@ -82,5 +91,46 @@ describe('a buddy on a mobile client', () => {
     const info = await carol.client.getInfo('Alice');
     expect([info.status, 'mobile' in info]).toEqual(['ok', false]);
     expect((await phone.client.queryUserInfo()).instances.map((i) => i.mobile)).toEqual([false]);
+  });
+});
+
+describe('the mobile option', () => {
+  it('writes the default two and the mobile capability last, and a buddy sees Alice mobile', async () => {
+    await start();
+    const phone = makeClient(fake, { timers, mobile: true });
+    await phone.signOn();
+    expect(written('alice')).toBe(toHex(concatBytes([CAP_UTF8_MESSAGES, CAP_CHAT, CAP_MOBILE_CLIENT])));
+    await waitFor(() => alice()?.mobile === true, 'mobile');
+  });
+
+  it('writes no mobile capability without the option, or with it false', async () => {
+    await start();
+    const desk = makeClient(fake, { timers, mobile: false });
+    await desk.signOn();
+    expect(written('alice')).toBe(toHex(concatBytes([CAP_UTF8_MESSAGES, CAP_CHAT])));
+    expect(written('carol')).toBe(toHex(concatBytes([CAP_UTF8_MESSAGES, CAP_CHAT])));
+    await waitFor(() => alice()?.online === true, 'online');
+    expect('mobile' in (alice() ?? {})).toBe(false);
+  });
+
+  it('adds the mobile capability to the capabilities the caller gave, after Buddy Icon', async () => {
+    await start();
+    const phone = makeClient(fake, { timers, capabilities: [CAP_CHAT], buddyIcon: true, mobile: true });
+    await phone.signOn();
+    expect(written('alice')).toBe(toHex(concatBytes([CAP_CHAT, CAP_BUDDY_ICON, CAP_MOBILE_CLIENT])));
+  });
+
+  it('writes a mobile capability that the caller gave one time', async () => {
+    await start();
+    const phone = makeClient(fake, { timers, capabilities: PHONE_CAPS, mobile: true });
+    await phone.signOn();
+    expect(written('alice')).toBe(toHex(concatBytes(PHONE_CAPS)));
+  });
+
+  it('lists this instance as mobile in its own user info', async () => {
+    await start();
+    const phone = makeClient(fake, { timers, oserviceVersion: 4, mobile: true });
+    await phone.signOn();
+    expect((await phone.client.queryUserInfo()).instances.map((i) => i.mobile)).toEqual([true]);
   });
 });

@@ -221,7 +221,9 @@ describe('Send File between two clients', () => {
     expect(await ended(alice, id, 'declined')).toMatchObject({ by: 'peer', direction: 'out' });
     expect(states(alice, id)).toEqual(['waiting', 'declined']);
     await imRoundTrip(fake, bob);
-    await timers.advance(OFFER_ACCEPT_MS);
+    // A skip, then the due timers: in one advance of five minutes, a probe deadline can come before the answer of the server.
+    timers.skip(OFFER_ACCEPT_MS);
+    await timers.advance(0);
     expect(bob.transfers).toEqual([expect.objectContaining({ id: offer.id, direction: 'in', state: 'declined', by: 'self' })]);
     expect(fake.relaySessions()).toEqual([]);
     await expect(bob.client.acceptFileOffer(offer.id, memorySink().sink)).rejects.toMatchObject(INVALID);
@@ -405,7 +407,7 @@ describe('Send File between two clients', () => {
     alice.client.dropConnection();
     await waitFor(() => alice.client.state === 'reconnecting', 'the drop');
     await bob.client.acceptFileOffer(offer.id, memorySink().sink);
-    await waitFor(() => timers.pending().includes(COUNTER_DIAL_MS), 'the relay waits for the offerer');
+    await waitFor(() => fake.relayAlone().length === 1, 'the relay waits for the offerer');
     expect(states(bob, offer.id)).toEqual(['connecting']);
     await timers.advance(COUNTER_DIAL_MS);
     await afterCancelWait();

@@ -211,7 +211,7 @@ describe('the scripted peers are as strict as AIM 5.1', () => {
     expect(last(id)?.state).toBe('open');
   });
 
-  it('a client asks for a name that the holder dropped: the transfer fails file-problem and the browse ends not-there', async () => {
+  it('a client asks for a name that the holder dropped: the transfer fails not-there and the browse ends not-there', async () => {
     await start();
     const share = bob.shareFiles(TREE);
     const id = await open();
@@ -219,7 +219,7 @@ describe('the scripted peers are as strict as AIM 5.1', () => {
     const take = await alice.client.takeFile(id, ['a.txt'], SINK);
     await waitFor(() => last(id)?.state === 'closed', 'the browse ends');
     expect(last(id)).toMatchObject({ state: 'closed', end: 'not-there', by: 'peer' });
-    expect(alice.transfers.filter((status) => status.id === take).at(-1)).toMatchObject({ state: 'failed', failure: 'file-problem' });
+    expect(alice.transfers.filter((status) => status.id === take).at(-1)).toMatchObject({ state: 'failed', failure: 'not-there' });
   });
 });
 

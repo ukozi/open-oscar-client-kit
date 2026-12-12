@@ -44,6 +44,8 @@ import {
   RATE_CODE_CLEAR,
   RATE_CODE_LIMITED,
   RDV_FRAGMENT_MIN_BYTES,
+  USER_FLAG_ADMIN,
+  USER_FLAG_AOL,
   USER_FLAG_AWAY,
   USER_FLAG_BOT,
   USER_FLAG_WIRELESS,
@@ -314,6 +316,8 @@ type Account = {
   authKey: string;
   loginError?: number;
   bot: boolean;
+  admin: boolean;
+  aol: boolean;
   feedbag: FeedbagItem[];
   // The names of 0x03/0x04 and 0x03/0x05, normalised. The session ends them.
   sessionBuddies: Set<string>;
@@ -958,6 +962,11 @@ export class FakeOscarServer {
     return this.relay?.waiting() ?? [];
   }
 
+  /** The cookie of each relay session whose recipient waits for the offerer. */
+  relayAlone(): bigint[] {
+    return this.relay?.alone() ?? [];
+  }
+
   private ownAddress(): string {
     return `${this.host === '0.0.0.0' ? '127.0.0.1' : this.host}:${this.port}`;
   }
@@ -1022,13 +1031,16 @@ export class FakeOscarServer {
   }
 
   // `bot` gives the user flag 0x0400, and no warning reaches the account. The rate limiter counts its SNACs as for any account.
-  addUser(name: string, password: string, opts: { loginError?: number; bot?: boolean } = {}): void {
+  // `admin` gives the user flag 0x0002 and `aol` gives 0x0004.
+  addUser(name: string, password: string, opts: { loginError?: number; bot?: boolean; admin?: boolean; aol?: boolean } = {}): void {
     const ident = normalizeScreenName(name);
     const account: Account = this.accounts.get(ident) ?? {
       display: name,
       password,
       authKey: `salt-${ident}`,
       bot: false,
+      admin: false,
+      aol: false,
       feedbag: [],
       sessionBuddies: new Set(),
       peer: freshPresence(),
@@ -1057,6 +1069,8 @@ export class FakeOscarServer {
     account.display = name;
     account.password = password;
     account.bot = opts.bot === true;
+    account.admin = opts.admin === true;
+    account.aol = opts.aol === true;
     if (opts.loginError === undefined) delete account.loginError;
     else account.loginError = opts.loginError;
     this.accounts.set(ident, account);
@@ -1640,7 +1654,7 @@ export class FakeOscarServer {
 
   private userInfoTlvs(account: Account, status: number): Tlv[] {
     const flags =
-      USER_FLAG_OSCAR_FREE | (this.wireless(account) ? USER_FLAG_WIRELESS : 0) | (this.away(account) ? USER_FLAG_AWAY : 0) | this.botFlag(account);
+      USER_FLAG_OSCAR_FREE | (this.wireless(account) ? USER_FLAG_WIRELESS : 0) | (this.away(account) ? USER_FLAG_AWAY : 0) | this.classFlags(account);
     const tlvs = [tlv.u32(0x03, account.signonAt), tlv.u16(USER_INFO_FLAGS, flags), tlv.u32(USER_INFO_STATUS, status)];
     const idle = this.idleMinutes(account);
     if (idle !== null) tlvs.push(tlv.u16(0x04, idle));
@@ -1668,7 +1682,7 @@ export class FakeOscarServer {
         USER_FLAG_OSCAR_FREE |
         (this.opts.wireless !== 'never' && this.mobileClient(each) ? USER_FLAG_WIRELESS : 0) |
         (this.awayOne(each.presence) ? USER_FLAG_AWAY : 0) |
-        this.botFlag(account);
+        this.classFlags(account);
       const tlvs = [...this.addressTlvs(each), tlv.u8(USER_INFO_INSTANCE, each.num)];
       if (each.caps.length > 0) tlvs.push(tlv.bytes(USER_INFO_CAPABILITIES, concatBytes(each.caps)));
       tlvs.push(tlv.u16(USER_INFO_FLAGS, flags), tlv.u32(USER_INFO_STATUS, each.presence.status));
@@ -1681,8 +1695,8 @@ export class FakeOscarServer {
   }
 
   // foodgroup/auth.go RegisterBOSSession: a bot account's session carries the user flag 0x0400.
-  private botFlag(account: Account): number {
-    return account.bot ? USER_FLAG_BOT : 0;
+  private classFlags(account: Account): number {
+    return (account.bot ? USER_FLAG_BOT : 0) | (account.admin ? USER_FLAG_ADMIN : 0) | (account.aol ? USER_FLAG_AOL : 0);
   }
 
   private addressTlvs(instance: Instance): Tlv[] {

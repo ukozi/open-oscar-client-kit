@@ -46,10 +46,13 @@ export class ListWriteError extends OscarError {
 
 export class RoomJoinError extends Error {
   readonly reason: RoomJoinFailure;
+  /** The most rooms joined at one time. Only a `room-limit` refusal sets it. */
+  readonly limit?: number;
 
-  constructor(reason: RoomJoinFailure) {
+  constructor(reason: RoomJoinFailure, limit?: number) {
     super(reason);
     this.name = 'RoomJoinError';
     this.reason = reason;
+    if (limit !== undefined) this.limit = limit;
   }
 }

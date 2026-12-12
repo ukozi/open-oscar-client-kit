@@ -104,7 +104,34 @@ describe('the maxRooms option', () => {
     expect(await failureOf(join(h, 10))).toBe('room-limit');
   });
 
-  it.each([0, 2.5, -1, Number.NaN, Number.POSITIVE_INFINITY])('maxRooms %s throws a RangeError', (maxRooms) => {
+  it('with maxRooms Infinity the twelfth room joins', async () => {
+    const h = await signedOn({ maxRooms: Number.POSITIVE_INFINITY });
+    for (let i = 0; i < 12; i++) await join(h, i);
+    expect(h.client.rooms().map((r) => r.state)).toEqual(Array.from({ length: 12 }, () => 'joined'));
+  });
+
+  it('a room-limit refusal carries the limit in effect', async () => {
+    const limited = await signedOn({ maxRooms: 2 });
+    for (let i = 0; i < 2; i++) await join(limited, i);
+    const error = await join(limited, 2).catch((e: unknown) => e);
+    expect((error as RoomJoinError).limit).toBe(2);
+  });
+
+  it('a room-limit refusal with no maxRooms carries the default limit', async () => {
+    const h = await signedOn();
+    for (let i = 0; i < 10; i++) await join(h, i);
+    const error = await join(h, 10).catch((e: unknown) => e);
+    expect((error as RoomJoinError).limit).toBe(10);
+  });
+
+  it('another refusal carries no limit', async () => {
+    const h = await signedOn();
+    const error = await h.client.joinRoom({ exchange: 4, name: '' }).catch((e: unknown) => e);
+    expect((error as RoomJoinError).reason).toBe('invalid-name');
+    expect((error as RoomJoinError).limit).toBeUndefined();
+  });
+
+  it.each([0, 2.5, -1, Number.NaN, Number.NEGATIVE_INFINITY])('maxRooms %s throws a RangeError', (maxRooms) => {
     expect(() => new OscarClient({ maxRooms })).toThrow(RangeError);
   });
 });

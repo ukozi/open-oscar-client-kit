@@ -127,7 +127,7 @@ export class Profiles {
       throw error;
     });
     if (reply === null) return { status: 'unavailable' };
-    const { away, idleMinutes, signedOnAt, warnLevel, mobile } = decodePresence(reply.info);
+    const { away, idleMinutes, signedOnAt, warnLevel, mobile, bot, admin, aol } = decodePresence(reply.info);
     if (session === this.session && this.deps.isBuddy(key)) {
       this.held.set(key, { profile: reply.profile, away: { message: reply.awayMessage, stale: false } });
       this.deps.emit({ screenName: reply.info.name, profile: reply.profile, awayMessage: reply.awayMessage });
@@ -142,6 +142,9 @@ export class Profiles {
       profile: reply.profile,
       awayMessage: reply.awayMessage,
       ...(mobile && { mobile }),
+      ...(bot && { bot }),
+      ...(admin && { admin }),
+      ...(aol && { aol }),
     };
   }
 

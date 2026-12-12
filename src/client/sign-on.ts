@@ -90,6 +90,8 @@ export type SignOnDeps = {
   getFile?: boolean | (() => boolean);
   /** Adds `CAP_BUDDY_ICON` to the capabilities written, one time. The default adds nothing. */
   buddyIcon?: boolean;
+  /** Adds `CAP_MOBILE_CLIENT` to the capabilities written, one time. The default adds nothing. */
+  mobile?: boolean;
   /** The OService version asked for on BOS. The server can grant less. The default is 1. */
   oserviceVersion?: number;
   /** The login cookie lifetime asked for (TLV 0x133A), from 1 to `TOKEN_TTL_MAX_SECONDS`. The default asks for none. */
@@ -266,6 +268,7 @@ export class SignOn {
     const services = [
       ...(isOn(this.deps.sendFile) ? [CAP_SEND_FILE] : []), ...(isOn(this.deps.directIm) ? [CAP_DIRECT_IM] : []),
       ...(isOn(this.deps.getFile) ? [CAP_GET_FILE] : []), ...(this.deps.buddyIcon === true ? [CAP_BUDDY_ICON] : []),
+      ...(this.deps.mobile === true ? [CAP_MOBILE_CLIENT] : []),
     ];
     const added = services.filter((cap) => !held.has(toHex(cap)));
     return added.length === 0 ? caps : [...caps, ...added];

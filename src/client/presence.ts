@@ -37,7 +37,7 @@ export class Presence {
 
   // An arrival carries the whole state: this clears what it leaves out (idle, signed-on time, capabilities) and keeps none of it.
   private arrived(info: UserInfo): BuddyPresence {
-    const { away, idleMinutes, signedOnAt, warnLevel, mobile, capabilities } = decodePresence(info);
+    const { away, idleMinutes, signedOnAt, warnLevel, mobile, bot, admin, aol, capabilities } = decodePresence(info);
     return {
       screenName: info.name,
       online: true,
@@ -46,6 +46,9 @@ export class Presence {
       signedOnAt: signedOnAt === undefined ? null : signedOnAt * 1000,
       warnLevel,
       ...(mobile && { mobile }),
+      ...(bot && { bot }),
+      ...(admin && { admin }),
+      ...(aol && { aol }),
       ...(capabilities && { capabilities: Object.freeze(capabilities) }),
     };
   }

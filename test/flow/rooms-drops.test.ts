@@ -55,9 +55,11 @@ async function lost(): Promise<void> {
   await waitFor(() => h.client.state === 'reconnecting', 'the client to be reconnecting');
 }
 
-// The first retry is due 2 s after the drop, 20 % either way.
+// The clock stops at the first retry. If it moves past the retry, it can also run a ChatNav retry delay of the rejoin.
 async function back(): Promise<void> {
-  await timers.advance(2_400);
+  const due = h.states.at(-1)?.reconnect?.nextRetryAt;
+  if (due === undefined) throw new Error('the client has no retry due');
+  await timers.advance(due - timers.now());
   await waitFor(() => h.client.state === 'online', 'the client to be online again');
 }
 

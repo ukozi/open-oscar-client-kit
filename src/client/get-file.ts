@@ -138,7 +138,7 @@ export class GetFile {
 
   /**
    * Asks for one file of the listing and gives the id of the transfer. The first event comes before the result.
-   * More files can follow on the same connection. A holder that does not have the file ends the browse 'not-there'.
+   * More files can follow on the same connection. A holder that does not have the file fails the transfer 'not-there' and ends the browse 'not-there'.
    */
   take(browseId: string, path: readonly string[], sink: FileSink): string {
     const b = this.browses.get(browseId);
@@ -546,7 +546,7 @@ export class GetFile {
   private linkEnded(b: Browse, why: GetFileFailure | 'closed'): void {
     if (b.over) return;
     // The holder does not have the file of the take that has its turn. The connection is closed for each other take.
-    if (why === 'not-there' && b.moving) this.finishTake(b, b.moving, 'failed', undefined, 'file-problem');
+    if (why === 'not-there' && b.moving) this.finishTake(b, b.moving, 'failed', undefined, 'not-there');
     if (why !== 'closed') this.finish(b, why, 'peer');
     // The take that has its turn tells why this side closed.
     else if (b.moving) b.dropped = true;

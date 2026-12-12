@@ -73,7 +73,7 @@ export type RoomsDeps = {
   emitRate?(rate: RoomRate): void;
   /** Adds `wire`, the cookie and the HTML as they came, to each room line and invitation. The default is false. */
   wireDetail?: boolean;
-  /** The most rooms joined at one time. The default is `MAX_ROOMS`. */
+  /** The most rooms joined at one time. Infinity sets no limit. The default is `MAX_ROOMS`. */
   maxRooms?: number;
   /** The pacing margin of each room connection. The default is `PACE_MARGIN_MS`. */
   paceMarginMs?: number | undefined;
@@ -157,7 +157,8 @@ export class Rooms {
     if (running) return running.promise;
     const held = this.held.get(id);
     if (held?.status.state === 'joined') return Promise.resolve(copy(held.status));
-    if (this.seats() >= (this.deps.maxRooms ?? MAX_ROOMS)) return Promise.reject(new RoomJoinError('room-limit'));
+    const limit = this.deps.maxRooms ?? MAX_ROOMS;
+    if (this.seats() >= limit) return Promise.reject(new RoomJoinError('room-limit', limit));
     const join: Join = { abandoned: false, conns: new Set(), wake: null };
     const promise = this.run(ctx, id, target, join);
     this.joins.set(id, { join, promise });

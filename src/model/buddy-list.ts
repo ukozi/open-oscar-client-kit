@@ -24,6 +24,9 @@ export type BuddyPresence = Readonly<{
   signedOnAt: number | null;   // ms
   warnLevel: number;           // tenths of a percent, as received
   mobile?: true;               // present only while the server's wireless flag is set
+  bot?: true;                  // present only while user flag 0x0400 is set
+  admin?: true;                // present only while user flag 0x0002 is set
+  aol?: true;                  // present only while user flag 0x0004 is set
   capabilities?: readonly string[]; // uppercase ids with dashes; absent when the server sent none
 }>;
 export type IncomingIm = {
@@ -32,5 +35,8 @@ export type IncomingIm = {
   wire?: MessageWire;
 };
 export type UserInfoResult =
-  | { status: 'ok'; screenName: string; away: boolean; idleSince: number | null; signedOnAt: number | null; warnLevel: number; profile: RichText; awayMessage: RichText | null; mobile?: true }
+  | {
+      status: 'ok'; screenName: string; away: boolean; idleSince: number | null; signedOnAt: number | null; warnLevel: number; profile: RichText; awayMessage: RichText | null;
+      mobile?: true; bot?: true; admin?: true; aol?: true;
+    }
   | { status: 'unavailable' };

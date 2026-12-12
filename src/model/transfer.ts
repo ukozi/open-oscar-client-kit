@@ -19,9 +19,10 @@ export type TransferProgress = { index: number; count: number; name: string; fil
  */
 export type FileOfferNotice = { id: string; from: string; count: number; totalBytes: number; name: string; folder: string | null; at: number };
 export type TransferState = 'waiting' | 'connecting' | 'transferring' | 'done' | 'declined' | 'cancelled' | 'failed';
+/** 'not-there': the holder closed the connection in answer to a request for a file. Only Get File gives this failure. */
 export type TransferFailure =
   | 'peer-closed' | 'timed-out' | 'refused-address' | 'file-problem'
-  | 'source-changed' | 'folder-problem' | 'taken-elsewhere' | 'signed-off';
+  | 'source-changed' | 'folder-problem' | 'taken-elsewhere' | 'signed-off' | 'not-there';
 export type TransferStatus = {
   id: string;
   direction: 'in' | 'out';

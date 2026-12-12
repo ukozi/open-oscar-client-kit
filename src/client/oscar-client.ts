@@ -199,6 +199,8 @@ export type OscarClientOptions = {
   getFile?: GetFileOptions;
   /** Adds `CAP_BUDDY_ICON` to the capabilities written. It changes nothing else: the client sets and gets icons with or without it. The default is off. */
   buddyIcon?: boolean;
+  /** Adds `CAP_MOBILE_CLIENT` to the capabilities written. A server can then show the session as on a mobile device. The default is off. */
+  mobile?: boolean;
   /** Opens each server connection with TLS: login, BOS and each service. `caFile` names a PEM file of the certificates to trust. Peer connections stay plain. The default is plain TCP. */
   tls?: { caFile?: string };
   /** Goes to each host that the server advertises for BOS and the services, also a loopback or unroutable one. `pinRedirects` comes first. The default is false. */
@@ -223,7 +225,7 @@ export type OscarClientOptions = {
   wireDetail?: boolean;
   /** Writes each BOS send at once, with no pacing, when the user info of the account at a connect carries user flag 0x0400. Room sends stay paced. The default is false. */
   botFlagExempt?: boolean;
-  /** The most rooms joined at one time, an integer of 1 or more. The default is `MAX_ROOMS`. */
+  /** The most rooms joined at one time, an integer of 1 or more, or Infinity for no limit. The default is `MAX_ROOMS`. */
   maxRooms?: number;
   /**
    * The pacing margin in milliseconds, 0 or more, for BOS and for each room connection. The server measures the time between the arrivals of two sends.
@@ -550,6 +552,7 @@ export class OscarClient {
       directIm: () => this.switched.directIm,
       getFile: () => this.switched.getFile,
       buddyIcon: opts.buddyIcon === true,
+      mobile: opts.mobile === true,
       oserviceVersion: opts.oserviceVersion,
       tokenTtlSeconds: opts.tokenTtlSeconds,
       pinRedirects: opts.pinRedirects,
@@ -1041,7 +1044,7 @@ export class OscarClient {
   /**
    * Resolves to the id of the transfer. The `transfer` events tell how it goes, and one can come before the id.
    * A path that the listing of the browse did not name fails with `file-problem`, and nothing is sent.
-   * A holder that does not have the file closes the connection: the transfer fails with `file-problem` and the browse ends `not-there`.
+   * A holder that does not have the file closes the connection: the transfer fails with `not-there` and the browse ends `not-there`.
    */
   async takeFile(browseId: string, path: readonly string[], sink: FileSink): Promise<string> {
     this.onlineLink();
@@ -1638,7 +1641,8 @@ function paceMargin(ms: number | undefined): number | undefined {
 
 function roomLimit(max: number | undefined): number {
   if (max === undefined) return MAX_ROOMS;
-  if (!Number.isInteger(max) || max < 1) throw new RangeError(`maxRooms ${max} is not an integer of 1 or more`);
+  if (max === Number.POSITIVE_INFINITY) return max;
+  if (!Number.isInteger(max) || max < 1) throw new RangeError(`maxRooms ${max} is not an integer of 1 or more, or Infinity`);
   return max;
 }
 

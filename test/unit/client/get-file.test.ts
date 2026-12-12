@@ -344,7 +344,7 @@ describe('the Get File part', () => {
     expect('list' in r.g).toBe(false);
   });
 
-  it('the holder closes in answer to a request: failed file-problem, the browse ends not-there, and the take that waits fails peer-closed', async () => {
+  it('the holder closes in answer to a request: failed not-there, the browse ends not-there, and the take that waits fails peer-closed', async () => {
     const r = rig();
     const id = await open(r);
     const into = memorySink();
@@ -353,7 +353,7 @@ describe('the Get File part', () => {
     await waitFor(() => r.link.types().includes(OFT_FILE_REQUEST), 'the request');
     r.link.close();
     await waitFor(() => trail(r).at(-1) === 'not-there', 'the browse ends');
-    expect(of(r, first).map((s) => s.failure ?? s.state)).toEqual(['connecting', 'file-problem']);
+    expect(of(r, first).map((s) => s.failure ?? s.state)).toEqual(['connecting', 'not-there']);
     expect(of(r, second).map((s) => s.failure ?? s.state)).toEqual(['connecting', 'peer-closed']);
     expect(r.browses.at(-1)).toEqual({ id, peer: 'Bob', state: 'closed', end: 'not-there', by: 'peer' });
     expect(into.begun).toBe(0);

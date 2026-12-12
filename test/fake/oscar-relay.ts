@@ -107,6 +107,11 @@ export class FakeRelay {
     return [...this.sessions.keys()];
   }
 
+  /** The cookie of each session whose first side waits for the second side. */
+  alone(): bigint[] {
+    return [...this.sessions.values()].filter((s) => s.first !== null && !s.paired).map((s) => s.cookie);
+  }
+
   /**
    * One rendezvous fragment on its way to the recipient. The result is the fragment to pass on, or 'held' for an Accept the relay keeps
    * (foodgroup/icbm.go rendezvousTLV).

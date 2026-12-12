@@ -129,6 +129,12 @@ export const getFileOptions: OscarClientOptions = {
   getFile: { allowDial: (to) => to.port === address.port, maxListingBytes: 4096, maxEntries: 100, maxServing: 2 },
 };
 export const buddyIconOptions: OscarClientOptions = { buddyIcon: true };
+export const mobileOptions: OscarClientOptions = { mobile: true };
+export const flagged: BuddyPresence = { ...presence, bot: true, admin: true, aol: true };
+export const infoHeard: UserInfoResult = {
+  status: 'ok', screenName: 'Bob', away: false, idleSince: null, signedOnAt: null, warnLevel: 0, profile: [], awayMessage: null,
+  mobile: true, bot: true, admin: true, aol: true,
+};
 export const someServices: ServiceSwitch = { fileTransfer: true, getFile: false };
 export const sharedEntry: SharedEntry = { path: ['a.txt'], folder: false, bytes: 3, modifiedAt: 0 };
 export const sharedSource: SharedSource = { list: async (folder) => (folder.length === 0 ? [sharedEntry] : null), open: async () => null };

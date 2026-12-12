@@ -22,7 +22,7 @@ const CLIENT = [
 ];
 
 const WIRE = [
-  'CAP_MOBILE_CLIENT', 'CAP_UTF8_MESSAGES', 'CAP_CHAT', 'readOosCookieExpiry', 'TOKEN_TTL_MAX_SECONDS', 'decodePopup', 'FAMILY_POPUP',
+  'CAP_MOBILE_CLIENT', 'CAP_UTF8_MESSAGES', 'CAP_CHAT', 'USER_FLAG_ADMIN', 'USER_FLAG_AOL', 'USER_FLAG_BOT', 'USER_FLAG_WIRELESS', 'readOosCookieExpiry', 'TOKEN_TTL_MAX_SECONDS', 'decodePopup', 'FAMILY_POPUP',
   'CAP_SEND_FILE', 'CAP_DIRECT_IM', 'CAP_GET_FILE', 'CAP_BUDDY_ICON', 'RDV_TYPE_ACCEPT', 'RDV_TLV_RDV_IP', 'RDV_TLV_REQUESTER_IP', 'RDV_TLV_VERIFIED_IP',
   'RDV_TLV_PORT', 'RDV_TLV_USE_PROXY', 'RDV_TLV_IP_XOR', 'RDV_TLV_PORT_XOR', 'RDV_CANCEL_TIMEOUT', 'RDV_CANCEL_ELSEWHERE', 'ICBM_CLIENT_ERR',
   'MAX_OFFER_BYTES', 'tolerantTlvs', 'serviceOf', 'capabilityOf', 'parseRendezvous', 'encodeFileProposal', 'encodeDirectImProposal', 'encodeGetFileProposal', 'encodeRendezvousAccept',

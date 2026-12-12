@@ -61,6 +61,8 @@ export const RATE_CLASS_RECORD_LENGTH_V2 = 35;
 export const RATE_CLASS_IM = 3;
 
 export const USER_INFO_FLAGS = 0x0001;
+export const USER_FLAG_ADMIN = 0x0002;
+export const USER_FLAG_AOL = 0x0004;
 export const USER_FLAG_AWAY = 0x0020;
 export const USER_FLAG_WIRELESS = 0x0080;
 export const USER_FLAG_BOT = 0x0400;
