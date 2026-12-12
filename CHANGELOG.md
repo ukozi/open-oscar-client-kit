@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.3 - 2026-12-12
+
+### Added
+
+- The `bot`, `admin` and `aol` fields of `BuddyPresence` and of the `ok` result of `UserInfoResult`. Each one is `true` while the user info of the buddy has its user flag: bot (0x0400), administrator (0x0002) or AOL (0x0004). `DecodedPresence` has the same fields. The `USER_FLAG_ADMIN` and `USER_FLAG_AOL` constants are exported.
+- The `mobile` option of `OscarClient`. With `true`, the client adds `CAP_MOBILE_CLIENT` to the capabilities that it writes, and a server can then show the session as on a mobile device. The default is off.
+- The `limit` field of `RoomJoinError`. A `room-limit` refusal gives the most rooms that the client can join at one time.
+
+### Changed
+
+- The `maxRooms` option accepts `Infinity`, which sets no limit.
+- Get File: when the holder does not have the file that you ask for, the transfer fails with `not-there`. Before, it failed with `file-problem`. `TransferFailure` has the new `not-there` value.
+
 ## 0.1.2 - 2026-11-25
 
 ### Added
