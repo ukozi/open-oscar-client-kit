@@ -13,7 +13,7 @@ const MODEL = [
 ];
 
 const CLIENT = [
-  'OscarClient', 'bucpTicketSource', 'storedTicketSource', 'adapterTicketSource', 'clientLogin', 'desktopReconnectPolicy', 'dropEvidence',
+  'OscarClient', 'bucpTicketSource', 'storedTicketSource', 'adapterTicketSource', 'clientLogin', 'desktopReconnectPolicy', 'dropEvidence', 'isNetworkReason',
   'DESKTOP_REJOIN', 'SKIPPED_SENDERS_MAX', 'SignOnError', 'OscarError', 'createLoginBudget', 'memoryIconStore',
   'Rendezvous', 'rendezvousEnded', 'OFFER_ACCEPT_MS', 'COUNTER_DIAL_MS', 'openPeerLink', 'PeerClosedError', 'PEER_CONNECT_TIMEOUT_MS',
   'sendFiles', 'receiveFiles', 'OftError', 'Transfers', 'MAX_OFFER_BYTES', 'MAX_WAITING_OFFERS', 'PEER_CANCEL_WAIT_MS',
@@ -74,6 +74,11 @@ describe('the barrels', () => {
   it('the client has the calls that choose icons', () => {
     expect(typeof client.OscarClient.prototype.setIconsFrom).toBe('function');
     expect(typeof client.OscarClient.prototype.setAcceptNonListIcons).toBe('function');
+  });
+
+  it('the client has the calls that check the connection and start the reconnect attempt', () => {
+    expect(typeof client.OscarClient.prototype.checkNow).toBe('function');
+    expect(typeof client.OscarClient.prototype.reconnectNow).toBe('function');
   });
 
   it('the client has the Direct IM calls', () => {

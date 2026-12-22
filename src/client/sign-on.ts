@@ -130,6 +130,13 @@ type InvisibleWait = { on: boolean; armed: boolean; settle(error?: Error): void 
 const isOn = (on: boolean | (() => boolean) | undefined): boolean => (typeof on === 'function' ? on() : on === true);
 const capabilityKey = (caps: readonly Uint8Array[]): string => caps.map(toHex).join();
 
+/** True when the lookup of the host or the TCP connect failed. With more than one address, each has its own error. */
+function didNotOpen(cause: unknown): boolean {
+  if (cause instanceof AggregateError) return cause.errors.every(didNotOpen);
+  const syscall = (cause as { syscall?: unknown } | null | undefined)?.syscall;
+  return syscall === 'connect' || syscall === 'getaddrinfo';
+}
+
 export function parseSelfInfo(body: Uint8Array): SelfInfo {
   const { info } = decodeUserInfo(body, 0);
   const { signedOnAt, warnLevel } = decodePresence(info);
@@ -393,7 +400,10 @@ export class SignOn {
 
   async login(credentials: Credentials, server: ServerAddress, track: (conn: OscarConnection) => void): Promise<LoggedIn> {
     await this.deps.budget.take();
-    const conn = await this.open({ host: server.host, port: server.port, label: 'auth', localAddress: this.deps.localAddress }, track);
+    const conn = await this.open({ host: server.host, port: server.port, label: 'auth', localAddress: this.deps.localAddress }, track).catch((error: SignOnError) => {
+      if (didNotOpen(error.cause)) this.deps.budget.giveBack?.();
+      throw error;
+    });
     // The password goes to the hash and nowhere else: not to the log, not into an error.
     const result = await bucpLogin(
       conn,

@@ -5,6 +5,7 @@ import { encodeNameList } from '../wire/buddy.js';
 import {
   BUDDY_ADD_BUDDIES,
   BUDDY_DEL_BUDDIES,
+  CHECK_TIMEOUT_MS,
   DIRECT_IM_MAX_ATTACHMENTS,
   DIRECT_IM_MAX_MESSAGE_BYTES,
   DIRECT_IM_MAX_SESSION_BYTES,
@@ -20,6 +21,7 @@ import {
   ICBM_MSG_TO_HOST,
   OSERVICE_HOST_ONLINE,
   OSERVICE_MULTI_INSTANCE_VERSION,
+  OSERVICE_USER_INFO_QUERY,
   POPUP_DISPLAY,
   PROBE_TIMEOUT_MS,
   USER_FLAG_BOT,
@@ -70,7 +72,7 @@ import { IM_FALLBACK_LIMIT_BYTES, Messaging } from './messaging.js';
 import type { AutoResponse, AutoResponseDecision, SendImOptions, SentIm, TypingEvent } from './messaging.js';
 import { Presence } from './presence.js';
 import { Profiles } from './profiles.js';
-import { desktopReconnectPolicy, dropEvidence } from './reconnect.js';
+import { desktopReconnectPolicy, dropEvidence, isNetworkReason } from './reconnect.js';
 import type { DropEvidence, ReconnectDecision, ReconnectPolicy } from './reconnect.js';
 import { DESKTOP_REJOIN } from './rejoin.js';
 import type { RejoinPolicy, Siblings } from './rejoin.js';
@@ -310,7 +312,20 @@ const PROPOSAL_ERROR_MS = 10_000;
 type Listeners = { [E in keyof OscarClientEvents]: Set<(payload: OscarClientEvents[E]) => void> };
 type Attempt = { cancelled: boolean; readonly conns: OscarConnection[] };
 type Session = { readonly source: TicketSource; readonly server: ServerAddress; profile: RichText };
-type Reconnect = { failures: number; readonly invisible: boolean; readonly droppedAt: number; timer: ReturnType<typeof setTimeout> | null };
+type Reconnect = {
+  failures: number;
+  readonly invisible: boolean;
+  readonly droppedAt: number;
+  timer: ReturnType<typeof setTimeout> | null;
+  // True when the last failure had a network reason.
+  network: boolean;
+  // True when the next attempt follows the current one at once, if that one fails for a network reason.
+  again: boolean;
+  // When the next attempt is due.
+  dueAt: number;
+  // The attempts that `reconnectNow` started. The policy does not count their failures.
+  asked: number;
+};
 type BringUp = { reconnect: boolean; held: PreOnlinePlan; restore: Restore; awayRecord: Pick<AwaySignOn, 'origin' | 'held'> };
 type Up = { link: BosLink; limits: SessionLimits; oserviceVersion: number; issued: IssuedTicket };
 type Evidenced = SignOnError & { readonly evidence: DropEvidence };
@@ -372,6 +387,8 @@ export class OscarClient {
   private session: Session | null = null;
   private reconnect: Reconnect | null = null;
   private link: BosLink | null = null;
+  // The link that `checkNow` waits for.
+  private checking: BosLink | null = null;
   private sessionLimits: SessionLimits | null = null;
   private negotiatedOserviceVersion: number | null = null;
   private issued: IssuedTicket | null = null;
@@ -719,6 +736,49 @@ export class OscarClient {
   /** Ends the BOS connection as a drop, which the reconnect policy hears as `{ kind: 'local' }`. Does nothing unless online. */
   dropConnection(): void {
     if (this.current === 'online') this.link?.destroy();
+  }
+
+  /**
+   * Checks the connection now. A host calls it when the computer wakes, or when its network is back.
+   *
+   * Online, the client sends one liveness query. If no answer comes in `CHECK_TIMEOUT_MS`, the connection ends as after a failed probe.
+   * While that query waits for its answer, a second call sends nothing.
+   *
+   * If the client waits for the next reconnect attempt, that attempt starts now.
+   * If an attempt runs and fails, the next attempt follows at once, one time.
+   * Both are only for a failure with a network reason, as `isNetworkReason` tells. A wait that the server caused stays as it is.
+   * The count of failures stays, and each attempt takes from the sign-on budget.
+   * An attempt that starts early sends the `state` event again, and `nextRetryAt` is the time of the call.
+   * If the budget is full, the attempt starts when `reconnectNow` says.
+   *
+   * In each other state, the call does nothing.
+   */
+  checkNow(): void {
+    const { link, reconnect } = this;
+    if (this.current === 'online' && link) this.checkLink(link);
+    if (this.current !== 'reconnecting' || !reconnect) return;
+    if (reconnect.timer === null) {
+      if (this.attempt) reconnect.again = true;
+    } else if (reconnect.network) {
+      this.startEarly(reconnect, false);
+    }
+  }
+
+  /**
+   * Starts the next reconnect attempt now. A host calls it when a person asks for the attempt.
+   *
+   * The cause of the failure is not important here: the network rule of `checkNow` does not apply.
+   * The count of failures stays. If this attempt fails, the count goes up, but the next delay does not become longer.
+   * The `state` event comes again, and `nextRetryAt` is the time of the call.
+   *
+   * The attempt takes from the sign-on budget, and one place of the minute stays free for a sign-on.
+   * If there is no other place, the attempt starts when there is one, but not later than planned.
+   * If that is before the planned time, the `state` event comes again with it as `nextRetryAt`.
+   *
+   * If the client does not wait for a reconnect attempt, the call does nothing.
+   */
+  reconnectNow(): void {
+    if (this.current === 'reconnecting' && this.reconnect) this.startEarly(this.reconnect, true);
   }
 
   /**
@@ -1496,7 +1556,16 @@ export class OscarClient {
     this.log.warn('the connection dropped', { close: info.kind });
     this.link = null;
     this.negotiatedOserviceVersion = null;
-    const reconnect: Reconnect = { failures: 1, invisible: this.signOnService.self?.invisible ?? false, droppedAt: this.now(), timer: null };
+    const reconnect: Reconnect = {
+      failures: 1,
+      invisible: this.signOnService.self?.invisible ?? false,
+      droppedAt: this.now(),
+      timer: null,
+      network: isNetworkReason(evidence),
+      again: false,
+      dueAt: this.now(),
+      asked: 0,
+    };
     this.reconnect = reconnect;
     this.current = 'reconnecting';
     this.forgetConnection();
@@ -1504,6 +1573,16 @@ export class OscarClient {
     this.scheduleRetry(reconnect, decision.delayMs);
     if (this.reconnect !== reconnect) return;
     this.roomService.bosLost();
+  }
+
+  private checkLink(link: BosLink): void {
+    if (this.checking === link) return;
+    if (this.hosting.skipProbeWhileRateHeld && link.isHeld(FAMILY_OSERVICE, OSERVICE_USER_INFO_QUERY)) return;
+    this.checking = link;
+    this.spawn('check', async () => {
+      await link.alive(CHECK_TIMEOUT_MS);
+      if (this.checking === link) this.checking = null;
+    });
   }
 
   private decide(input: Parameters<ReconnectPolicy['next']>[0]): ReconnectDecision {
@@ -1532,12 +1611,32 @@ export class OscarClient {
 
   private scheduleRetry(reconnect: Reconnect, delayMs: number): void {
     const nextRetryAt = this.now() + delayMs;
-    reconnect.timer = this.timers.setTimeout(() => {
-      reconnect.timer = null;
-      this.spawn('reconnect', () => this.retry(reconnect));
-    }, delayMs);
+    reconnect.dueAt = nextRetryAt;
+    reconnect.timer = this.timers.setTimeout(() => this.startRetry(reconnect), delayMs);
     this.current = 'reconnecting';
     this.emit('state', { state: 'reconnecting', reconnect: { attempt: reconnect.failures, nextRetryAt } });
+  }
+
+  // The attempt takes one of the two free places. The other is for a sign-on.
+  // A listener can sign off in the event. Then no attempt starts.
+  private startEarly(reconnect: Reconnect, asked: boolean): void {
+    if (reconnect.timer === null) return;
+    const fullFor = this.signOnDeps.budget.fullFor?.(2) ?? 0;
+    if (fullFor > 0 && this.now() + fullFor >= reconnect.dueAt) return;
+    this.timers.clearTimeout(reconnect.timer);
+    if (fullFor > 0) {
+      this.scheduleRetry(reconnect, fullFor);
+      return;
+    }
+    reconnect.timer = null;
+    if (asked) reconnect.asked++;
+    this.emit('state', { state: 'reconnecting', reconnect: { attempt: reconnect.failures, nextRetryAt: this.now() } });
+    if (this.reconnect === reconnect) this.startRetry(reconnect);
+  }
+
+  private startRetry(reconnect: Reconnect): void {
+    reconnect.timer = null;
+    this.spawn('reconnect', () => this.retry(reconnect));
   }
 
   // A BUCP source takes from the sign-on budget like any sign-on, so the attempt can start later than planned.
@@ -1565,14 +1664,17 @@ export class OscarClient {
       this.attempt = null;
       this.forgetConnection();
       if (this.reconnect !== reconnect) return;
-      const decision = this.decide({ phase: 'attempt', evidence, attempt: reconnect.failures + 1, onlineAt: this.onlineAt, now: this.now() });
+      const decision = this.decide({ phase: 'attempt', evidence, attempt: reconnect.failures + 1 - reconnect.asked, onlineAt: this.onlineAt, now: this.now() });
       if (!decision.retry) {
         this.log.warn('the session ended', { ...decision.reason, evidence: evidence.kind });
         this.goOffline(decision.reason);
         return;
       }
       reconnect.failures++;
-      this.scheduleRetry(reconnect, decision.delayMs);
+      reconnect.network = isNetworkReason(evidence);
+      const atOnce = reconnect.again && reconnect.network;
+      reconnect.again = false;
+      this.scheduleRetry(reconnect, atOnce ? 0 : decision.delayMs);
     }
   }
 

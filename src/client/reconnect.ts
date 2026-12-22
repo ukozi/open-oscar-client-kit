@@ -24,7 +24,10 @@ export type DropEvidence =
   | { kind: 'local' }; // the client closed the connection itself
 export type ReconnectDecision = { retry: true; delayMs: number } | { retry: false; reason: SignOffReason };
 export interface ReconnectPolicy {
-  /** `drop`: the online session's BOS connection ended (attempt 1); `attempt`: a reconnect attempt failed (attempt 2 on). `onlineAt` is when the session last came online. */
+  /**
+   * `drop`: the online session's BOS connection ended (attempt 1); `attempt`: a reconnect attempt failed (attempt 2 on). `onlineAt` is when the session last came online.
+   * The failure of an attempt that `reconnectNow` started adds nothing to `attempt`, so the next delay does not become longer.
+   */
   next(input: { phase: 'drop' | 'attempt'; evidence: DropEvidence; attempt: number; onlineAt: number; now: number }): ReconnectDecision;
 }
 
@@ -45,6 +48,12 @@ export function desktopReconnectPolicy(random: () => number): ReconnectPolicy {
       return { retry: true, delayMs: backoffDelay(attempt, random()) };
     },
   };
+}
+
+/** True when the network can be the cause of the failure. False when the server ended or refused the session. */
+export function isNetworkReason(evidence: DropEvidence): boolean {
+  if (evidence.kind === 'closed') return evidence.close !== 'signoff' && evidence.close !== 'truncated';
+  return evidence.kind === 'connect-refused' || evidence.kind === 'unreachable' || evidence.kind === 'local';
 }
 
 export function dropEvidence(close: CloseInfo, hostOnline: boolean): DropEvidence {

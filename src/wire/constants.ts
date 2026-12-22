@@ -170,6 +170,7 @@ export const SIGNOFF_TLV_DISCONNECT_REASON = 0x0009;
 export const KEEPALIVE_INTERVAL_MS = 60_000;
 export const PROBE_INTERVAL_MS = 90_000;
 export const PROBE_TIMEOUT_MS = 20_000;
+export const CHECK_TIMEOUT_MS = 8_000;
 export const CONNECT_TIMEOUT_MS = 20_000;
 export const REQUEST_TIMEOUT_MS = 20_000;
 export const RECEIPT_TIMEOUT_MS = 10_000;

@@ -116,6 +116,28 @@ describe('SignOn.login', () => {
     expect(taken).toBe(1);
   });
 
+  it.each(['127.0.0.1', 'localhost'])('gives the slot back when no connection to the server opens (%s)', async (host) => {
+    server = await FakeOscarServer.start();
+    const calls: string[] = [];
+    const budget: LoginBudget = { take: async () => void calls.push('take'), giveBack: () => void calls.push('giveBack') };
+    expect(await failureOf(make(budget).signOn.login(ALICE, { host, port: await closedPort() }, track))).toEqual({ kind: 'unreachable' });
+    expect(calls).toEqual(['take', 'giveBack']);
+  });
+
+  it('keeps the slot when the server took the connection and closed it', async () => {
+    const closes = net.createServer((socket) => socket.destroy());
+    await new Promise<void>((done) => closes.listen(0, '127.0.0.1', done));
+    const { port } = closes.address() as net.AddressInfo;
+    try {
+      let back = 0;
+      const { signOn } = make({ take: async () => {}, giveBack: () => void back++ });
+      expect(await failureOf(signOn.login(ALICE, { host: '127.0.0.1', port }, track))).toEqual({ kind: 'unreachable' });
+      expect(back).toBe(0);
+    } finally {
+      closes.close();
+    }
+  });
+
   it.each(['0.0.0.0:5190', '169.254.1.1:5190', '[fe80::1]:5190', ':5190'])(
     'uses the configured address when the advertised one is unroutable or malformed (%s)',
     async (advertisedHost) => {

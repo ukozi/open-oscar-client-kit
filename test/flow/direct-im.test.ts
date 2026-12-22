@@ -232,7 +232,8 @@ describe('Direct IM between two clients', () => {
     await start();
     const id = await alice.client.openDirectIm('Bob');
     const offer = await offerAt(bob);
-    await timers.advance(OFFER_ACCEPT_MS - 1);
+    timers.skip(OFFER_ACCEPT_MS - 1);
+    await timers.advance(0);
     expect(trail(alice, id)).toEqual(['waiting']);
     expect(bob.directIms).toEqual([]);
     await timers.advance(1);

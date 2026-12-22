@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backoffDelay, desktopReconnectPolicy, dropEvidence } from '../../../src/client/reconnect.js';
+import { backoffDelay, desktopReconnectPolicy, dropEvidence, isNetworkReason } from '../../../src/client/reconnect.js';
 import type { DropEvidence } from '../../../src/client/reconnect.js';
 import { FlapDecoder } from '../../../src/wire/flap.js';
 import { decodeTlvs, tlv } from '../../../src/wire/tlv.js';
@@ -102,5 +102,25 @@ describe('dropEvidence', () => {
     expect(dropEvidence({ kind: 'probe-timeout', clean: false }, true)).toEqual({ kind: 'closed', close: 'probe-timeout' });
     expect(dropEvidence({ kind: 'local', clean: true }, true)).toEqual({ kind: 'local' });
     expect(dropEvidence({ kind: 'local', clean: true }, false)).toEqual({ kind: 'local' });
+  });
+});
+
+describe('isNetworkReason', () => {
+  it.each<[DropEvidence, boolean]>([
+    [{ kind: 'closed', close: 'eof' }, true],
+    [{ kind: 'closed', close: 'error' }, true],
+    [{ kind: 'closed', close: 'probe-timeout' }, true],
+    [{ kind: 'connect-refused' }, true],
+    [{ kind: 'unreachable' }, true],
+    [{ kind: 'local' }, true],
+    [{ kind: 'closed', close: 'signoff' }, false],
+    [{ kind: 'closed', close: 'truncated' }, false],
+    [{ kind: 'empty-signoff' }, false],
+    [{ kind: 'cookie-refused' }, false],
+    [{ kind: 'session-cap' }, false],
+    [{ kind: 'signed-off', reason: 1 }, false],
+    [{ kind: 'refused', failure: { kind: 'wrong-password' } }, false],
+  ])('%j is %s', (evidence, network) => {
+    expect(isNetworkReason(evidence)).toBe(network);
   });
 });
